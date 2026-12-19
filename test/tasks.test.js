@@ -36,6 +36,39 @@ describe("nicelydone-capy-task-api", () => {
     expect(body[0]).toHaveProperty("assigneeName");
   });
 
+  it("GET /api/tasks?q=quia returns only tasks whose title contains the term", async () => {
+    const res = await fetch(`${baseUrl}/api/tasks?q=quia`);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.map((task) => task.id)).toEqual([5, 6, 7, 10]);
+  });
+
+  it("GET /api/tasks matches titles case-insensitively", async () => {
+    const lower = await fetch(`${baseUrl}/api/tasks?q=quia`);
+    const upper = await fetch(`${baseUrl}/api/tasks?q=QUIA`);
+    expect(upper.status).toBe(200);
+    expect(await upper.json()).toEqual(await lower.json());
+  });
+
+  it("GET /api/tasks?q= matches partial titles", async () => {
+    const res = await fetch(`${baseUrl}/api/tasks?q=${encodeURIComponent("veniam")}`);
+    const body = await res.json();
+    expect(body.map((task) => task.id)).toEqual([3]);
+  });
+
+  it("GET /api/tasks?q= returns an empty list when nothing matches", async () => {
+    const res = await fetch(`${baseUrl}/api/tasks?q=zzz`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([]);
+  });
+
+  it("GET /api/tasks?q= ignores a blank query", async () => {
+    const res = await fetch(`${baseUrl}/api/tasks?q=%20`);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.length).toBe(12);
+  });
+
   it("POST /api/tasks creates a new task", async () => {
     const res = await fetch(`${baseUrl}/api/tasks`, {
       method: "POST",
