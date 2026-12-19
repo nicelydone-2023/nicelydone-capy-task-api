@@ -21,8 +21,21 @@ export function createApp() {
     res.status(200).json({ status: "ok", service: "nicelydone-capy-task-api" });
   });
 
-  app.get("/api/tasks", (_req, res) => {
-    res.status(200).json(tasks);
+  app.get("/api/tasks", (req, res) => {
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    if (!q) {
+      res.status(200).json(tasks);
+      return;
+    }
+
+    const needle = q.toLowerCase();
+    res.status(200).json(
+      tasks.filter(
+        (task) =>
+          typeof task.title === "string" &&
+          task.title.toLowerCase().includes(needle),
+      ),
+    );
   });
 
   app.post("/api/tasks", (req, res) => {
