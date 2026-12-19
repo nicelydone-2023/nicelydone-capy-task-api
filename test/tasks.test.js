@@ -85,4 +85,18 @@ describe("nicelydone-capy-task-api", () => {
     expect(body.assigneeId).toBe(1);
     expect(body.completed).toBe(false);
   });
+
+  it("GET /api/tasks?q= still searches after a task without a title is created", async () => {
+    const created = await fetch(`${baseUrl}/api/tasks`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    expect(created.status).toBe(201);
+
+    const res = await fetch(`${baseUrl}/api/tasks?q=quia`);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.map((task) => task.id)).toEqual([5, 6, 7, 10]);
+  });
 });

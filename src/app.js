@@ -29,9 +29,13 @@ export function createApp() {
     }
 
     const needle = q.toLowerCase();
-    res
-      .status(200)
-      .json(tasks.filter((task) => task.title.toLowerCase().includes(needle)));
+    res.status(200).json(
+      tasks.filter(
+        (task) =>
+          typeof task.title === "string" &&
+          task.title.toLowerCase().includes(needle),
+      ),
+    );
   });
 
   app.post("/api/tasks", (req, res) => {
