@@ -100,3 +100,53 @@ describe("POST /api/tasks validation", () => {
     expect(after.length).toBe(before.length);
   });
 });
+
+async function expectDuplicate(payload) {
+  const res = await postTask(payload);
+  expect(res.status).toBe(409);
+  expect(res.headers.get("content-type")).toMatch(/application\/json/);
+  const body = await res.json();
+  expect(body.error.code).toBe("DUPLICATE_TITLE");
+  expect(body.error.message).toMatch(/already exists/i);
+  return body.error;
+}
+
+describe("POST /api/tasks duplicate titles", () => {
+  it("rejects an exact duplicate of a stored title", async () => {
+    await expectDuplicate({ title: "delectus aut autem", assigneeId: 1 });
+  });
+
+  it("rejects a duplicate that differs only by letter case", async () => {
+    await expectDuplicate({ title: "Delectus Aut Autem", assigneeId: 1 });
+    await expectDuplicate({ title: "DELECTUS AUT AUTEM", assigneeId: 1 });
+  });
+
+  it("rejects a duplicate that differs only by surrounding whitespace", async () => {
+    await expectDuplicate({ title: "  delectus aut autem  ", assigneeId: 1 });
+    await expectDuplicate({ title: "\tdelectus aut autem\n", assigneeId: 1 });
+  });
+
+  it("rejects a duplicate of a task created in this session", async () => {
+    const created = await postTask({ title: "Duplicate Probe", assigneeId: 1 });
+    expect(created.status).toBe(201);
+
+    await expectDuplicate({ title: "Duplicate Probe", assigneeId: 1 });
+    await expectDuplicate({ title: "duplicate probe", assigneeId: 1 });
+    await expectDuplicate({ title: "  Duplicate Probe  ", assigneeId: 1 });
+  });
+
+  it("accepts a title that is not a duplicate", async () => {
+    const res = await postTask({ title: "Duplicate Probe Two", assigneeId: 1 });
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.title).toBe("Duplicate Probe Two");
+  });
+
+  it("does not create a task when the title is a duplicate", async () => {
+    const before = await getTasks();
+    await expectDuplicate({ title: "delectus aut autem", assigneeId: 1 });
+    await expectDuplicate({ title: "DuPlIcAtE PrObE", assigneeId: 1 });
+    const after = await getTasks();
+    expect(after.length).toBe(before.length);
+  });
+});

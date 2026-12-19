@@ -12,7 +12,11 @@ export function loadTasks() {
   return JSON.parse(raw);
 }
 
-function validateTaskInput(input, assignees) {
+function normalizeTitle(title) {
+  return title.trim().toLowerCase();
+}
+
+function validateTaskInput(input, { assignees, titles }) {
   if (typeof input.title !== "string") {
     return {
       error: { code: "INVALID_TITLE", message: "title is required and must be a string." },
@@ -33,6 +37,13 @@ function validateTaskInput(input, assignees) {
         code: "INVALID_TITLE",
         message: `title must be at most ${TITLE_MAX_LENGTH} characters.`,
       },
+    };
+  }
+
+  if (titles.has(normalizeTitle(title))) {
+    return {
+      status: 409,
+      error: { code: "DUPLICATE_TITLE", message: "A task with the same title already exists." },
     };
   }
 
@@ -61,6 +72,7 @@ export function createApp() {
 
   const tasks = loadTasks();
   const assignees = new Map(tasks.map((task) => [task.assigneeId, task.assigneeName]));
+  const titles = new Set(tasks.map((task) => normalizeTitle(task.title)));
 
   app.get("/health", (_req, res) => {
     res.status(200).json({ status: "ok", service: "nicelydone-capy-task-api" });
@@ -72,10 +84,10 @@ export function createApp() {
 
   app.post("/api/tasks", (req, res) => {
     const input = req.body ?? {};
-    const { value, error } = validateTaskInput(input, assignees);
+    const { status, value, error } = validateTaskInput(input, { assignees, titles });
 
     if (error) {
-      return res.status(400).json({ error });
+      return res.status(status ?? 400).json({ error });
     }
 
     const { title, assigneeId, assigneeName } = value;
@@ -89,6 +101,7 @@ export function createApp() {
     };
 
     tasks.push(newTask);
+    titles.add(normalizeTitle(newTask.title));
     res.status(201).json(newTask);
   });
 
